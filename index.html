@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1724">
+<title>MEDSIM 3D Clinical Lab</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#eaf2f8;background:#081521}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#081521;touch-action:none}
+#stage{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#24445a 0,#0b1c2a 58%,#07111c 100%)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.top{position:absolute;top:env(safe-area-inset-top,0);left:0;right:0;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.brand{font-weight:850;letter-spacing:.7px;font-size:18px;text-shadow:0 2px 10px #000}.tag{font-size:10px;letter-spacing:.8px;background:#164638;color:#a7f0d1;padding:6px 9px;border-radius:20px}
+.hint{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:11px;color:#c2d2de;background:#0b1b2acc;border:1px solid #49657a;padding:7px 11px;border-radius:20px;white-space:nowrap;pointer-events:none}
+.panel{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0));max-height:47vh;overflow:auto;background:#102638f2;border:1px solid #426078;border-radius:18px;padding:12px;box-shadow:0 10px 35px #0008;backdrop-filter:blur(12px);touch-action:pan-y}
+.panelHead{display:flex;justify-content:space-between;align-items:center;gap:8px}.eyebrow{font-size:10px;color:#8ba9bd;letter-spacing:1px;font-weight:800}.title{font-size:17px;font-weight:800;margin-top:2px}.mini{font-size:11px;color:#9db4c5}
+button{font:inherit;cursor:pointer;border:1px solid #46657d;border-radius:10px;padding:9px 11px;background:#1b3b52;color:#e9f4f8;font-weight:650}
+button.primary{background:#b8f1dc;color:#10352d;border-color:#b8f1dc}button.selected{background:#b8f1dc;color:#10352d;border-color:#b8f1dc}
+.controls{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.controls button{flex:1;min-width:70px;font-size:12px}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}.actions button{padding:10px 3px;font-size:11px}
+.log{margin-top:9px;max-height:110px;overflow:auto}.entry{background:#0a1b29;border-left:3px solid #71d8b6;padding:8px 9px;border-radius:7px;margin:6px 0;font-size:12px;line-height:1.4}.entry b{display:block;color:#8ee6c6;font-size:10px;letter-spacing:.5px;margin-bottom:2px}
+.status{display:flex;justify-content:space-between;margin-top:8px;color:#9db4c5;font-size:10px}
+#toast{position:absolute;top:105px;left:50%;transform:translateX(-50%);background:#102638ee;border:1px solid #54738a;padding:9px 12px;border-radius:10px;font-size:12px;max-width:85%;text-align:center;display:none;pointer-events:none}
+#caseIntro{position:absolute;inset:0;background:#06111ddd;display:flex;align-items:center;justify-content:center;padding:22px;z-index:5}
+.introCard{max-width:430px;width:100%;background:#122b3e;border:1px solid #46657d;border-radius:20px;padding:20px;box-shadow:0 20px 60px #0009}
+.introCard h1{font-size:25px;margin:6px 0}.introCard p{font-size:13px;line-height:1.55;color:#c1d1dc}
+.introCard .primary{width:100%;margin-top:12px;padding:13px}
+@media(min-width:760px){.panel{left:auto;right:18px;bottom:18px;width:380px;max-height:70vh}.hint{top:70px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="top"><div class="brand">✚ MEDSIM <span style="font-weight:400;font-size:11px;color:#9eb5c5">3D CLINICAL LAB</span></div><div class="tag">MOBILE PROTOTYPE</div></div>
+<div class="hint">Drag to rotate · Pinch to zoom · Tap a body region</div>
+<div id="toast"></div>
+<div class="panel">
+ <div class="panelHead"><div><div class="eyebrow">PATIENT · CASE CLD-01</div><div class="title">35-year-old male</div><div class="mini">Semi-realistic examination model</div></div><button id="resetView">Reset view</button></div>
+ <div class="controls">
+  <button id="standBtn" class="selected">Standing</button><button id="bedBtn">Supine</button>
+  <button id="frontBtn">Front view</button><button id="backBtn">Back view</button>
+ </div>
+ <div style="margin-top:10px"><div class="eyebrow">SELECTED REGION</div><div id="regionName" class="title">No region selected</div><div id="regionDesc" class="mini">Tap the patient to select a region.</div></div>
+ <div class="actions">
+  <button data-action="inspect">Inspect</button>
+  <button data-action="palpate">Palpate</button>
+  <button data-action="percuss">Percuss</button>
+  <button data-action="auscultate">Auscultate</button>
+ </div>
+ <div class="status"><span id="progress">Findings discovered: 0 / 9</span><span id="score">Clinical exploration: 0</span></div>
+ <div id="log" class="log"><div class="mini">Your examination findings will appear here. No checklist is provided.</div></div>
+</div>
+<div id="caseIntro"><div class="introCard"><div class="eyebrow">MEDSIM · FIRST 3D PATIENT</div><h1>Examine. Discover. Reason.</h1><p>You are seeing a 35-year-old man referred for progressive abdominal enlargement and fatigue. No diagnosis or examination checklist is provided.</p><p><b>Your task:</b> freely inspect the patient, select body regions and choose examination techniques. Findings are hidden until you perform a relevant action.</p><p class="mini">This prototype uses a procedural 3D mannequin and a synthetic chronic liver disease / ascites teaching case.</p><button class="primary" id="begin">Enter examination room</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b1c2a); scene.fog=new THREE.Fog(0x0b1c2a,8,18);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xbdd9ef,0x263342,2.0));
+const key=new THREE.DirectionalLight(0xffe4c7,3.0);key.position.set(3,6,5);key.castShadow=true;scene.add(key);
+const fill=new THREE.DirectionalLight(0x8bbde5,1.2);fill.position.set(-4,3,-4);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x142a3a,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(20,40,0x345064,0x1d394d);grid.position.y=-.035;scene.add(grid);
+const patient=new THREE.Group();scene.add(patient);
+const skin=new THREE.MeshStandardMaterial({color:0xb98265,roughness:.83});
+const skinLight=new THREE.MeshStandardMaterial({color:0xc89478,roughness:.8});
+const cloth=new THREE.MeshStandardMaterial({color:0x557a91,roughness:.9});
+const dark=new THREE.MeshStandardMaterial({color:0x263747,roughness:.8});
+const hair=new THREE.MeshStandardMaterial({color:0x20252b,roughness:.9});
+const sclera=new THREE.MeshStandardMaterial({color:0xe5dca9,roughness:.6});
+const iris=new THREE.MeshStandardMaterial({color:0x453329});
+const veinMat=new THREE.MeshStandardMaterial({color:0x765a70});
+const red=new THREE.MeshStandardMaterial({color:0xa94d4c});
+const parts={};const regionMeshes=[];
+function mesh(geo,mat,parent=patient,pos=[0,0,0],scale=null,name=null,region=null){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;if(name)m.name=name;parent.add(m);if(region){m.userData.region=region;regionMeshes.push(m)}return m}
+function capsuleBetween(a,b,r,mat,parent=patient,region=null){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=new THREE.Vector3().subVectors(B,A);const m=mesh(new THREE.CylinderGeometry(r,r,d.length(),12),mat,parent,A.clone().add(B).multiplyScalar(.5).toArray(),null,null,region);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());mesh(new THREE.SphereGeometry(r,12,8),mat,parent,a,null,null,region);mesh(new THREE.SphereGeometry(r,12,8),mat,parent,b,null,null,region);return m}
+function sphere(pos,scale,mat,region){return mesh(new THREE.SphereGeometry(1,24,18),mat,patient,pos,scale,null,region)}
+// torso, pelvis and neck
+sphere([0,1.43,0],[.39,.57,.22],skinLight,'abdomen');
+sphere([0,.89,0],[.34,.25,.2],cloth,'pelvis');
+capsuleBetween([0,1.91,0],[0,2.08,0],.105,skinLight,patient,'neck');
+sphere([0,2.28,0],[.235,.29,.22],skinLight,'face');
+sphere([0,2.51,-.01],[.24,.13,.22],hair,null);
+// ears, eyes, nose, mouth
+for(const side of [-1,1]){sphere([side*.235,2.28,0],[.055,.085,.045],skin,'face');sphere([side*.09,2.32,.194],[.047,.027,.018],sclera,'eyes');sphere([side*.09,2.32,.211],[.014,.019,.01],iris,'eyes');sphere([side*.09,2.32,.219],[.006,.009,.005],dark,'eyes');}
+sphere([0,2.25,.205],[.035,.055,.035],skin,'face');sphere([0,2.16,.198],[.075,.018,.014],red,'face');
+// arms
+for(const side of [-1,1]){
+ capsuleBetween([side*.36,1.82,0],[side*.48,1.35,.01],.105,skinLight,patient,'arms');
+ capsuleBetween([side*.48,1.35,.01],[side*.52,.88,.04],.082,skinLight,patient,'arms');
+ sphere([side*.52,.79,.05],[.09,.13,.045],skinLight,'hands');
+ for(let j=0;j<4;j++)capsuleBetween([side*(.48+j*.022),.75,.065],[side*(.49+j*.022),.64,.07],.018,skinLight,patient,'hands');
+}
+// legs
+for(const side of [-1,1]){
+ capsuleBetween([side*.17,.83,0],[side*.2,.43,0],.14,dark,patient,'legs');
+ capsuleBetween([side*.2,.43,0],[side*.2,.08,.03],.105,dark,patient,'legs');
+ sphere([side*.2,.055,.13],[.12,.055,.22],dark,'legs');
+}
+// abdominal distension overlay and umbilicus
+sphere([0,1.43,.198],[.36,.48,.075],new THREE.MeshStandardMaterial({color:0xc18a6e,roughness:.9}),'abdomen');
+sphere([0,1.39,.276],[.025,.02,.012],red,'abdomen');
+// spider naevi: small radial red clusters upper chest
+for(const [x,y] of [[-.18,1.75],[.18,1.73],[.08,1.58]]){sphere([x,y,.205],[.018,.018,.009],red,'chest');for(let i=0;i<5;i++){const a=i*Math.PI*2/5;capsuleBetween([x,y,.212],[x+Math.cos(a)*.045,y+Math.sin(a)*.045,.212],.004,red,patient,'chest')}}
+ // hand palmar redness patches
+for(const side of [-1,1])sphere([side*.52,.79,.092],[.075,.085,.012],new THREE.MeshStandardMaterial({color:0xb66a61}), 'hands');
+// visible scleral tint slightly yellow
+// abdomen superficial veins
+for(const path of [[[-.12,1.76,.21],[-.08,1.62,.26],[0,1.48,.275]],[[.12,1.76,.21],[.08,1.62,.26],[0,1.48,.275]],[[0,1.48,.275],[.13,1.34,.26],[.17,1.2,.23]]]){
+ for(let i=0;i<path.length-1;i++)capsuleBetween(path[i],path[i+1],.009,veinMat,patient,'abdomen');
+}
+// optional liver/abdominal region hover outline via selected ring
+const ring=new THREE.Mesh(new THREE.TorusGeometry(.25,.012,8,48),new THREE.MeshBasicMaterial({color:0x8ff0d0}));ring.visible=false;patient.add(ring);
+let selected=null, mode='standing', score=0, discovered=new Set(), yaw=0.22,pitch=.04,dist=5.4,targetY=1.22;
+const findings={
+ 'eyes|inspect':['Scleral icterus','Yellow discoloration of the sclera is visible on close inspection.'],
+ 'face|inspect':['Facial appearance','The patient appears tired. No obvious central cyanosis is seen.'],
+ 'hands|inspect':['Palmar erythema','Redness over the thenar and hypothenar eminences is visible.'],
+ 'chest|inspect':['Spider naevi','Several small central red lesions with radiating vessels are visible over the upper chest.'],
+ 'abdomen|inspect':['Abdominal distension','The abdomen is visibly distended with prominent superficial veins.'],
+ 'abdomen|percuss':['Shifting dullness','Dullness shifts with change in patient position, supporting free intraperitoneal fluid.'],
+ 'abdomen|palpate':['Abdominal palpation','The abdomen is distended and mildly tense. No focal guarding in this teaching case.'],
+ 'abdomen|auscultate':['Bowel sounds','Bowel sounds are present.'],
+ 'neck|inspect':['Neck and muscle bulk','Reduced muscle bulk is visible around the shoulder girdle.'],
+ 'legs|inspect':['Peripheral examination','No obvious bilateral pitting oedema is modelled in this prototype.']
+};
+function setCamera(){const x=dist*Math.sin(yaw)*Math.cos(pitch),z=dist*Math.cos(yaw)*Math.cos(pitch),y=targetY+dist*Math.sin(pitch);camera.position.set(x,y,z);camera.lookAt(0,targetY,0)}
+setCamera();
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',1800)}
+function selectRegion(r){selected=r;document.getElementById('regionName').textContent=r?({eyes:'Eyes / sclera',face:'Face',neck:'Neck',chest:'Chest',abdomen:'Abdomen',arms:'Arms',hands:'Hands',legs:'Lower limbs'}[r]||r):'No region selected';document.getElementById('regionDesc').textContent=r?'Choose an examination technique. Findings remain hidden until examined.':'Tap a body region on the patient.';if(r){ring.visible=true;const p={eyes:[0,2.32,.24,.12],face:[0,2.28,.23,.25],neck:[0,1.99,.12,.12],chest:[0,1.67,.3,.25],abdomen:[0,1.4,.34,.36],arms:[-.48,1.3,.12,.2],hands:[-.52,.78,.1,.1],legs:[.2,.38,.13,.2]}[r]||[0,1.4,.2,.2];ring.position.set(p[0],p[1],p[2]);ring.scale.setScalar(p[3]*2.5)}else ring.visible=false}
+const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
+function pick(clientX,clientY){const rect=renderer.domElement.getBoundingClientRect();pointer.x=((clientX-rect.left)/rect.width)*2-1;pointer.y=-((clientY-rect.top)/rect.height)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(regionMeshes,false);if(hits.length){selectRegion(hits[0].object.userData.region);toast('Selected '+document.getElementById('regionName').textContent)}}
+let pointers=new Map(),lastTap=0,dragging=false,lastX=0,lastY=0,pinch0=0;
+renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){lastX=e.clientX;lastY=e.clientY;dragging=false}else if(pointers.size===2){const a=[...pointers.values()];pinch0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const prev=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){const dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)dragging=true;yaw-=dx*.008;pitch=Math.max(-.65,Math.min(.65,pitch+dy*.006));setCamera();lastX=e.clientX;lastY=e.clientY}else if(pointers.size===2){const a=[...pointers.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0>0)dist=Math.max(2.5,Math.min(8,dist-(d-pinch0)*.012));pinch0=d;setCamera()}});
+function endPointer(e){const p=pointers.get(e.pointerId);if(pointers.size===1&&!dragging&&p)pick(e.clientX,e.clientY);pointers.delete(e.pointerId);if(pointers.size===1){const q=[...pointers.values()][0];lastX=q.x;lastY=q.y}dragging=false}
+renderer.domElement.addEventListener('pointerup',endPointer);renderer.domElement.addEventListener('pointercancel',e=>pointers.delete(e.pointerId));
+renderer.domElement.addEventListener('wheel',e=>{dist=Math.max(2.5,Math.min(8,dist+e.deltaY*.005));setCamera()},{passive:true});
+document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{if(!selected){toast('Select a body region first.');return}const action=b.dataset.action;const key=selected+'|'+action;const f=findings[key];if(!f){toast('No specific finding available for that technique in this case.');return}if(discovered.has(key)){toast('You have already documented this finding.');return}discovered.add(key);score+=selected==='abdomen'?2:1;const log=document.getElementById('log');const d=document.createElement('div');d.className='entry';const strong=document.createElement('b');strong.textContent=action.toUpperCase()+' · '+selected.toUpperCase();d.appendChild(strong);d.appendChild(document.createTextNode(f[0]+': '+f[1]));log.prepend(d);document.getElementById('progress').textContent='Findings discovered: '+discovered.size+' / 9';document.getElementById('score').textContent='Clinical exploration: '+score;toast('Finding documented: '+f[0])}));
+function setPose(p){mode=p;patient.rotation.set(0,0,0);if(p==='standing'){patient.position.set(0,0,0);patient.rotation.x=0;targetY=1.22;document.getElementById('standBtn').classList.add('selected');document.getElementById('bedBtn').classList.remove('selected');floor.position.y=-.05}else{patient.position.set(0,0,0);patient.rotation.z=-Math.PI/2;patient.position.y=1.02;targetY=1.05;document.getElementById('bedBtn').classList.add('selected');document.getElementById('standBtn').classList.remove('selected')}setCamera();selectRegion(null)}
+document.getElementById('standBtn').onclick=()=>setPose('standing');document.getElementById('bedBtn').onclick=()=>setPose('supine');
+document.getElementById('frontBtn').onclick=()=>{yaw=0;pitch=.02;setCamera()};document.getElementById('backBtn').onclick=()=>{yaw=Math.PI;pitch=.02;setCamera()};
+document.getElementById('resetView').onclick=()=>{yaw=.22;pitch=.04;dist=5.4;setCamera();selectRegion(null)};
+document.getElementById('begin').onclick=()=>document.getElementById('caseIntro').style.display='none';
+function animate(){requestAnimationFrame(animate);renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
+</script></body></html>
